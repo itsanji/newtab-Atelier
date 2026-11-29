@@ -20,7 +20,7 @@ import { useAccount } from '../account/useAccount';
 import { ApiClient } from '../sync/api';
 import { syncNow } from '../sync/localWrites';
 import { AddItemMenu } from './AddItemMenu';
-import { CategoryNameContext } from './dnd';
+import { CategoryNameContext, useTabLanding } from './dnd';
 import { FolderBlock } from './FolderBlock';
 import { ItemRow } from './ItemRow';
 import { NoteItem } from './NoteItem';
@@ -37,6 +37,10 @@ export function CategoryColumn({ category, onOpenAll, place }: { category: Categ
   const section = useRef<HTMLElement | null>(null);
   const sort = useSortable({ id: category.id, disabled: !canEdit, data: { type: 'category', title: category.name } });
   const style: CSSProperties = { ...place, transform: CSS.Translate.toString(sort.transform), transition: sort.transition, opacity: sort.isDragging ? 0.4 : undefined };
+  const landing = useTabLanding();
+  /** A dragged tab would land in this category: outline it, and with `landsAtEnd` draw a line after its last row. */
+  const landsHere = landing?.categoryId === category.id;
+  const landsAtEnd = landsHere && landing?.kind === 'end';
   const all = useLiveQuery(() => liveItems(db, category.id), [db, category.id]) ?? [];
   const { top, inFolder } = arrangeItems(all);
   /** What the user saved here: folders hold items but don't count as one. */
@@ -101,7 +105,7 @@ export function CategoryColumn({ category, onOpenAll, place }: { category: Categ
   };
 
   return (
-    <section className="atl-column" ref={(el) => { section.current = el; sort.setNodeRef(el); }} style={style} aria-label={category.name}>
+    <section className={['atl-column', landsHere && 'atl-column-drop', landsAtEnd && 'atl-column-drop-end'].filter(Boolean).join(' ')} ref={(el) => { section.current = el; sort.setNodeRef(el); }} style={style} aria-label={category.name}>
       <div className="atl-column-head">
         {canEdit && <IconButton label="Drag to reorder category" icon="grip" className="atl-grip" ref={sort.setActivatorNodeRef} {...sort.attributes} {...sort.listeners} />}
         {canEdit

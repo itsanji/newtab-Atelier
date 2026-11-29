@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Active, ClientRect, DroppableContainer } from '@dnd-kit/core';
 import type { Category, Item } from '@atelier/core';
-import { collisions, computeCategoryDrop, computeItemDrop } from './dnd';
+import { collisions, computeCategoryDrop, computeItemDrop, tabLanding } from './dnd';
 
 const items = (...ids: string[]) => ids.map((id) => ({ id }) as Item);
 const cats = (...ids: string[]) => ids.map((id) => ({ id }) as Category);
@@ -84,5 +84,26 @@ describe('collisions', () => {
   test('categories only collide with categories', () => {
     expect(run('category', { x: 20, y: 20 }, board)).not.toContain('ws1');
     expect(run('category', { x: 20, y: 20 }, board)).not.toContain('new');
+  });
+});
+
+describe('tabLanding', () => {
+  const tab = { type: 'tab' as const };
+  test('over a row in a category: a line before or after that row', () => {
+    expect(tabLanding(tab, { id: 'i1', data: { type: 'item', categoryId: 'c', folderId: null } }, 'before')).toEqual({ kind: 'row', categoryId: 'c', itemId: 'i1', placement: 'before' });
+    expect(tabLanding(tab, { id: 'i1', data: { type: 'item', categoryId: 'c', folderId: null } }, 'after')).toEqual({ kind: 'row', categoryId: 'c', itemId: 'i1', placement: 'after' });
+  });
+  test('over an icon in a folder, or the folder itself: the folder lights up', () => {
+    expect(tabLanding(tab, { id: 'i2', data: { type: 'item', categoryId: 'c', folderId: 'f' } }, 'before')).toEqual({ kind: 'folder', categoryId: 'c', folderId: 'f' });
+    expect(tabLanding(tab, { id: 'folder:f', data: { type: 'folder', categoryId: 'c', folderId: 'f' } }, 'after')).toEqual({ kind: 'folder', categoryId: 'c', folderId: 'f' });
+  });
+  test('over a column: the end of that category', () => {
+    expect(tabLanding(tab, { id: 'c', data: { type: 'category' } }, 'after')).toEqual({ kind: 'end', categoryId: 'c' });
+  });
+  test('nothing for other drags, no target, or targets with their own highlight', () => {
+    expect(tabLanding({ type: 'item' }, { id: 'c', data: { type: 'category' } }, 'after')).toBeNull();
+    expect(tabLanding(tab, null, 'after')).toBeNull();
+    expect(tabLanding(tab, { id: 'newcat:w', data: { type: 'newcat' } }, 'after')).toBeNull();
+    expect(tabLanding(tab, { id: 'w', data: { type: 'workspace' } }, 'after')).toBeNull();
   });
 });

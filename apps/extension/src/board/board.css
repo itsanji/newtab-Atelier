@@ -42,14 +42,14 @@ a { color: var(--lily); }
      button after a mouse click doesn't hold it open) it widens in place and moves the board to the right. */
   .atl-sidebar { position: relative; flex: 0 0 auto; width: 44px; overflow: hidden; padding: 0; transition: width var(--duration-quick) ease; }
   .atl-sidebar-inner { width: 260px; box-sizing: border-box; min-height: 100%; padding: var(--space-6) var(--space-5); display: flex; flex-direction: column; gap: var(--space-6); opacity: 0; visibility: hidden; transition: opacity var(--duration-quick) ease, visibility 0s linear var(--duration-quick); }
-  .atl-sidebar:hover, .atl-sidebar:has(:focus-visible) { width: 260px; overflow-y: auto; }
-  .atl-sidebar:hover .atl-sidebar-inner, .atl-sidebar:has(:focus-visible) .atl-sidebar-inner { opacity: 1; visibility: visible; transition: opacity var(--duration-quick) ease; }
+  .atl-sidebar:hover, .atl-sidebar:has(:focus-visible), .atl-sidebar-held { width: 260px; overflow-y: auto; }
+  .atl-sidebar:hover .atl-sidebar-inner, .atl-sidebar:has(:focus-visible) .atl-sidebar-inner, .atl-sidebar-held .atl-sidebar-inner { opacity: 1; visibility: visible; transition: opacity var(--duration-quick) ease; }
   .atl-sidebar-rail { position: absolute; top: var(--space-6); left: 0; width: 44px; display: flex; flex-direction: column; align-items: center; gap: 6px; transition: opacity var(--duration-quick) ease; }
   .atl-sidebar-rail span { width: 18px; height: 4px; border-radius: 2px; background: var(--lily); }
   .atl-sidebar-rail span:nth-child(2) { background: var(--sage); }
   .atl-sidebar-rail span:nth-child(3) { background: var(--rose); }
   .atl-sidebar-rail span:nth-child(4) { background: var(--ochre); }
-  .atl-sidebar:hover .atl-sidebar-rail, .atl-sidebar:has(:focus-visible) .atl-sidebar-rail { opacity: 0; }
+  .atl-sidebar:hover .atl-sidebar-rail, .atl-sidebar:has(:focus-visible) .atl-sidebar-rail, .atl-sidebar-held .atl-sidebar-rail { opacity: 0; }
   .atl-main { min-height: 0; overflow-y: auto; }
   .atl-board { flex: 1 1 auto; min-height: 320px; }
   .atl-column { max-height: 100%; }
@@ -244,6 +244,14 @@ a { color: var(--lily); }
 .atl-folder-body { min-width: 0; border-radius: var(--radius-md); }
 .atl-folder-grid { display: flex; flex-wrap: wrap; gap: var(--space-2); min-height: 40px; }
 .atl-folder-list { display: flex; flex-direction: column; gap: var(--space-1); min-height: 32px; }
+/* Where a dragged tab will land. Lines are drawn in the gap between rows and move nothing, so the drop
+   targets stay where dnd-kit measured them. */
+.atl-drop-before, .atl-drop-after { position: relative; }
+.atl-drop-before::before, .atl-drop-after::after { content: ''; position: absolute; left: 0; right: 0; height: 2px; border-radius: 1px; background: var(--lily); pointer-events: none; z-index: 2; }
+.atl-drop-before::before { top: -3px; }
+.atl-drop-after::after { bottom: -3px; }
+.atl-column-drop { outline: 2px dashed var(--lily); outline-offset: -2px; }
+.atl-column-drop-end .atl-column-body::after { content: ''; flex: none; height: 2px; border-radius: 1px; background: var(--lily); }
 .atl-folder-over { outline: 2px dashed var(--lily); outline-offset: 2px; background: var(--lily-soft); }
 .atl-folder-empty { margin: 0; padding: var(--space-2); font-size: 13px; color: var(--ink-muted); }
 .atl-tile { flex: none; width: 40px; height: 40px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-md); background: var(--canvas-raised); box-shadow: var(--shadow-soft); color: var(--ink); text-decoration: none; touch-action: none; }

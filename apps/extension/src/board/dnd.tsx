@@ -4,7 +4,7 @@ import {
 } from 'react';
 import {
   DndContext, DragOverlay, KeyboardSensor, PointerSensor, pointerWithin, closestCorners, useDroppable, useSensor, useSensors,
-  type Active, type Announcements, type CollisionDetection, type DragEndEvent, type DragStartEvent, type Over,
+  type Active, type Announcements, type CollisionDetection, type DragEndEvent, type DragMoveEvent, type DragStartEvent, type Over,
 } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -150,6 +150,42 @@ export async function applyDrop(
   return null;
 }
 
+/**
+ * Where a tab being dragged would land, for the board to show it: the category is outlined, plus a line at a
+ * row, the folder lit up, or a line at the category's end.
+ */
+export type TabLanding =
+  | { kind: 'row'; categoryId: string; itemId: string; placement: Placement }
+  | { kind: 'folder'; categoryId: string; folderId: string }
+  | { kind: 'end'; categoryId: string }
+  | null;
+
+/**
+ * The landing spot for a tab over `over`, matching where applyDrop puts it. New category tiles and sidebar
+ * workspaces light up on their own, so they need none.
+ */
+export function tabLanding(
+  active: { type?: DragType } | undefined,
+  over: { id: string; data: { type?: DragType; folderId?: string | null; categoryId?: string } | undefined } | null,
+  placement: Placement,
+): TabLanding {
+  if (active?.type !== 'tab' || !over?.data) return null;
+  const d = over.data;
+  if (d.type === 'item' && d.categoryId) {
+    return d.folderId
+      ? { kind: 'folder', categoryId: d.categoryId, folderId: d.folderId }
+      : { kind: 'row', categoryId: d.categoryId, itemId: over.id, placement };
+  }
+  if (d.type === 'folder' && d.folderId && d.categoryId) return { kind: 'folder', categoryId: d.categoryId, folderId: d.folderId };
+  if (d.type === 'category') return { kind: 'end', categoryId: over.id };
+  return null;
+}
+
+const sameLanding = (a: TabLanding, b: TabLanding) => JSON.stringify(a) === JSON.stringify(b);
+
+const TabLandingContext = createContext<TabLanding>(null);
+export const useTabLanding = () => useContext(TabLandingContext);
+
 type DragData = {
   type?: DragType; title?: string; categoryName?: string; workspaceId?: string; tab?: { url?: string; title?: string };
   /** On items: the folder an item sits in. On a folder's drop zone: the folder. */
@@ -229,6 +265,13 @@ export function BoardDnd({ children }: { children: ReactNode }) {
   const run = useRun();
   const notify = useNotify();
   const [dragging, setDragging] = useState<string | null>(null);
+  const [landing, setLanding] = useState<TabLanding>(null);
+  const track = (e: DragMoveEvent) => {
+    const a = e.active.data.current as DragData | undefined;
+    const o = e.over?.data.current as DragData | undefined;
+    const next = !e.over ? null : tabLanding(a, { id: String(e.over.id), data: o }, placementOf(e.active, e.over, o?.axis ?? 'y'));
+    setLanding((cur) => (sameLanding(cur, next) ? cur : next));
+  };
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -236,6 +279,7 @@ export function BoardDnd({ children }: { children: ReactNode }) {
 
   const end = (e: DragEndEvent) => {
     setDragging(null);
+    setLanding(null);
     const a = e.active.data.current as DragData | undefined;
     const o = e.over?.data.current as DragData | undefined;
     if (!e.over || !a?.type || !o?.type) return;
@@ -256,10 +300,12 @@ export function BoardDnd({ children }: { children: ReactNode }) {
       collisionDetection={collisions}
       accessibility={{ announcements }}
       onDragStart={(e: DragStartEvent) => setDragging(titleOf(e.active))}
+      onDragMove={track}
+      onDragOver={track}
       onDragEnd={end}
-      onDragCancel={() => setDragging(null)}
+      onDragCancel={() => { setDragging(null); setLanding(null); }}
     >
-      {children}
+      <TabLandingContext.Provider value={landing}>{children}</TabLandingContext.Provider>
       <DragOverlay>{dragging !== null && <div className="atl-drag-overlay">{dragging}</div>}</DragOverlay>
     </DndContext>
   );
@@ -270,7 +316,9 @@ export function useFolderDrop(folder: Item, disabled = false) {
   const categoryName = useContext(CategoryNameContext);
   return useDroppable({
     id: `folder:${folder.id}`, disabled,
-    data: { type: 'folder', folderId: folder.id, title: folder.title ? `folder ${folder.title}` : 'the folder', categoryName } satisfies DragData,
+    data: {
+      type: 'folder', folderId: folder.id, categoryId: folder.categoryId, title: folder.title ? `folder ${folder.title}` : 'the folder', categoryName,
+    } satisfies DragData & { categoryId: string },
   });
 }
 
@@ -319,5 +367,8 @@ export function useSortableItem(item: Item, pointerOnRow: boolean, place: { fold
       },
     }
     : {};
-  return { setNodeRef: s.setNodeRef, style, handle, rowProps };
+  const landing = useTabLanding();
+  /** A line above or below this row when a dragged tab would land there. */
+  const dropClass = landing?.kind === 'row' && landing.itemId === item.id ? `atl-drop-${landing.placement}` : '';
+  return { setNodeRef: s.setNodeRef, style, handle, rowProps, dropClass };
 }

@@ -8,7 +8,7 @@ import { Button } from '../ui/components/Button';
 import { Dialog } from '../ui/components/Dialog';
 import { Icon } from '../ui/components/Icon';
 import { Menu } from '../ui/components/Menu';
-import { useFolderDrop, useSortableItem } from './dnd';
+import { useFolderDrop, useSortableItem, useTabLanding } from './dnd';
 import { InlineNameField } from './InlineNameField';
 import { ItemRow } from './ItemRow';
 import { LinkForm } from './LinkForm';
@@ -77,6 +77,8 @@ export function FolderBlock({ folder, links, autoRename = false, onAutoRenamed }
   // The heading drags the folder; a click on its name expands or collapses it (renaming is in the menu).
   const dnd = useSortableItem(folder, true);
   const zone = useFolderDrop(folder, !canEdit);
+  const landing = useTabLanding();
+  const lit = zone.isOver || (landing?.kind === 'folder' && landing.folderId === folder.id);
   const [renaming, setRenaming] = useState(autoRename);
   // Expanded shows the links as a list (titles, addresses, menus); collapsed, as icons. Kept per folder.
   const [asList, setAsList] = useFolderOpen(folder.id);
@@ -93,7 +95,7 @@ export function FolderBlock({ folder, links, autoRename = false, onAutoRenamed }
 
   return (
     <div
-      className="atl-folder"
+      className={`atl-folder ${dnd.dropClass}`.trim()}
       data-item-id={folder.id}
       ref={(el) => { box.current = el; dnd.setNodeRef(el); }}
       style={dnd.style}
@@ -143,7 +145,7 @@ export function FolderBlock({ folder, links, autoRename = false, onAutoRenamed }
       </div>
       <div
         ref={zone.setNodeRef}
-        className={['atl-folder-body', asList ? 'atl-folder-list' : 'atl-folder-grid', zone.isOver ? 'atl-folder-over' : ''].join(' ').trim()}
+        className={['atl-folder-body', asList ? 'atl-folder-list' : 'atl-folder-grid', lit ? 'atl-folder-over' : ''].join(' ').trim()}
       >
         <SortableContext items={links.map((l) => l.id)} strategy={asList ? verticalListSortingStrategy : rectSortingStrategy}>
           {links.map((l) => (asList ? <ItemRow key={l.id} item={l} folderId={folder.id} /> : <FolderTile key={l.id} item={l} />))}

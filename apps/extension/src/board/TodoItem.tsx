@@ -30,7 +30,7 @@ export function TodoItem({ item }: { item: Item }) {
   const remove = () => removeAndRefocus(row.current, () => run(deleteItem(db, item.id)));
 
   return (
-    <div className="atl-item atl-todo" data-item-id={item.id} ref={(el) => { row.current = el; dnd.setNodeRef(el); }} style={dnd.style}>
+    <div className={`atl-item atl-todo ${dnd.dropClass}`.trim()} data-item-id={item.id} ref={(el) => { row.current = el; dnd.setNodeRef(el); }} style={dnd.style}>
       {dnd.handle}
       {editing ? (
         <InlineNameField

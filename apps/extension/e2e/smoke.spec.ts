@@ -175,3 +175,39 @@ test('links drag into a folder, show as icons that open the site, and drag back 
   await expect(board.getByRole('region', { name: 'Notes' }).locator('.atl-item', { hasText: 'Folder test site' })).toBeVisible();
   await board.close();
 });
+
+test('the sidebar stays open while a tab is dragged out of it, and the tab saves where it is dropped', async () => {
+  const site = await context.newPage();
+  await site.goto(TEST_URL);
+  const board = await openNewTab();
+  const saved = board.getByRole('region', { name: 'Saved' });
+  const sidebar = board.locator('.atl-sidebar');
+  await expect(saved).toBeVisible();
+  const before = await saved.locator('.atl-item', { hasText: 'Example Domain' }).count();
+
+  // Hover the strip; once the sidebar is open, pick up the tab.
+  await board.mouse.move(20, 300);
+  await expect(sidebar).toHaveCSS('width', '260px');
+  const r = (await board.locator('.atl-tabrow', { hasText: 'Example Domain' }).boundingBox())!;
+  await board.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+  await board.mouse.down();
+  await board.mouse.move(r.x + r.width / 2 + 10, r.y + r.height / 2 + 10, { steps: 4 });
+
+  // Out over the board: the sidebar doesn't close, so the board doesn't slide under the pointer.
+  await board.mouse.move(900, 500, { steps: 10 });
+  await board.waitForTimeout(400);
+  await expect(sidebar).toHaveCSS('width', '260px');
+  const to = (await saved.boundingBox())!;
+  await board.mouse.move(to.x + to.width / 2, to.y + Math.min(to.height / 2, 120), { steps: 10 });
+  // Where the tab will land shows in Saved while it is carried: a line at a row, the folder, or the category's end.
+  // The whole category is outlined, wherever in it the tab lands.
+  await expect(board.locator('.atl-column-drop[aria-label="Saved"]')).toHaveCount(1);
+  await board.mouse.up();
+
+  await expect(saved.locator('.atl-item', { hasText: 'Example Domain' })).toHaveCount(before + 1);
+  await expect(board.locator('.atl-drop-before, .atl-drop-after, .atl-column-drop, .atl-folder-over')).toHaveCount(0);
+  // Dropped: the sidebar goes back to its strip.
+  await expect(sidebar).toHaveCSS('width', '44px');
+  await site.close();
+  await board.close();
+});
