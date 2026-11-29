@@ -1,0 +1,58 @@
+# On every push to main: run the tests, build the extension and publish it as a GitHub release.
+# The release asset is a zip holding one folder; unzip it and choose that folder with
+# "Load unpacked" on chrome://extensions (Developer mode on).
+name: Release extension
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      VERSION: 0.1.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Installs Bun at the version pinned in mise.toml.
+      - uses: jdx/mise-action@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Start the test database
+        run: bun run db:test:up
+
+      - name: Test
+        run: bun run test
+
+      - name: Build the extension
+        run: ATELIER_VERSION="$VERSION" bun run --filter @atelier/extension build
+
+      - name: Package
+        run: |
+          # The folder inside is always "atelier-extension": Chrome keys an unpacked extension's ID (and its
+          # local data) on the folder path, so updates must land in the same folder.
+          cp -r apps/extension/dist atelier-extension
+          zip -rq "atelier-extension-v$VERSION.zip" atelier-extension
+          echo "ASSET=atelier-extension-v$VERSION.zip" >> "$GITHUB_ENV"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" "$ASSET" \
+            --target "$GITHUB_SHA" \
+            --title "Atelier v$VERSION" \
+            --generate-notes \
+            --notes "Install: download $ASSET, unzip it, open chrome://extensions, turn on Developer mode, choose Load unpacked and select the unzipped atelier-extension folder. To update, unzip the new release in the same place (replacing that folder's contents, same path) and press the reload icon on the extension's card." \
+            --latest

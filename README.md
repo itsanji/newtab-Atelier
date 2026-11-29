@@ -35,6 +35,16 @@ bun run build
 
 The unpacked extension is written to `apps/extension/dist`.
 
+## Install from a release
+
+Every push to `main` runs the tests and publishes a release on GitHub (version `0.1.<build number>`), with the extension attached as `atelier-extension-v<version>.zip`.
+
+1. Download the zip from the latest release and unzip it somewhere you will keep it, for example `~/apps/atelier`.
+2. Open `chrome://extensions` and turn on Developer mode.
+3. Choose Load unpacked and select the unzipped `atelier-extension` folder (the one that holds `manifest.json`).
+
+To update, unzip the new release in the same place, replacing the `atelier-extension` folder's contents (same path), and press the reload icon on Atelier's card. Chrome derives an unpacked extension's ID from its folder path, so loading a release from a different folder installs a second copy with an empty board; your data stays with the old copy unless you sync it through a server or move it with export and import.
+
 ## Load unpacked in Chrome, Edge or Brave
 
 1. Open `chrome://extensions` (`edge://extensions` in Edge, `brave://extensions` in Brave).
